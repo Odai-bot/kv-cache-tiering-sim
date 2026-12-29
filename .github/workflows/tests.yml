@@ -1,0 +1,25 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - {name: gcc, cxx: g++, flags: ""}
+          - {name: clang, cxx: clang++, flags: ""}
+          - {name: sanitizers, cxx: g++, flags: "-DSANITIZE=ON -DCMAKE_BUILD_TYPE=Debug"}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: cmake -B build ${{ matrix.flags }}
+        env: {CXX: "${{ matrix.cxx }}"}
+      - run: cmake --build build -j
+      - run: ./build/unit_tests
+      - run: python -m pytest -q
+      - run: ./build/storage_bench bench.tmp 256 4
